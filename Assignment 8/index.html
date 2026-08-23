@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signal — API monitoring that stays on the wire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #14181f;
+      --bg-elev: #1b212b;
+      --bg-card: #1e2531;
+      --ink: #ece6d6;
+      --ink-dim: #9a9384;
+      --line: rgba(196, 148, 58, 0.22);
+      --amber: #c4943a;
+      --amber-hot: #e4b65a;
+      --teal: #3d8f8a;
+      --teal-dim: #2f6d6a;
+      --radius: 6px;
+      --font-display: "Space Grotesk", system-ui, sans-serif;
+      --font-body: "Inter", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: var(--bg);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .blueprint {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(196, 148, 58, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(196, 148, 58, 0.07) 1px, transparent 1px),
+        linear-gradient(rgba(61, 143, 138, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(61, 143, 138, 0.05) 1px, transparent 1px);
+      background-size: 64px 64px, 64px 64px, 8px 8px, 8px 8px;
+    }
+
+    .reg-marks {
+      position: fixed;
+      inset: 12px;
+      z-index: 0;
+      pointer-events: none;
+      border: 1px solid rgba(196, 148, 58, 0.14);
+    }
+    .reg-marks::before,
+    .reg-marks::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: rgba(196, 148, 58, 0.45);
+      border-style: solid;
+    }
+    .reg-marks::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+    .reg-marks::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+    .station {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 20px 0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+    }
+    .station strong { color: var(--amber); font-weight: 500; }
+    .station .data { color: var(--teal); }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 48px 20px 80px;
+    }
+
+    header.hero {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 32px;
+      align-items: end;
+      margin-bottom: 40px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin: 0 0 12px;
+    }
+
+    h1, h2 {
+      font-family: var(--font-display);
+      font-weight: 600;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4vw, 3.1rem);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin: 0 0 12px;
+    }
+
+    .subhead {
+      margin: 0;
+      max-width: 42ch;
+      color: var(--ink-dim);
+      font-size: 1.05rem;
+    }
+
+    .scope {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-top: 20px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+    .scope span { color: var(--amber); }
+
+    .scope-panel {
+      background: #1a1e26;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 12px 12px 10px;
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+        0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .scope-panel header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      margin-bottom: 6px;
+    }
+
+    .scope-readout {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .scope-screen {
+      position: relative;
+      background: #0b0e12;
+      border: 1px solid rgba(61, 143, 138, 0.35);
+      border-radius: 2px;
+      padding: 6px 6px 4px;
+      box-shadow: inset 0 0 28px rgba(61, 143, 138, 0.08);
+    }
+
+    .graticule-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--teal);
+      margin-top: 4px;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      display: inline-block;
+      margin-right: 6px;
+      box-shadow: 0 0 0 3px rgba(61, 143, 138, 0.22);
+    }
+
+    .rps {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      color: var(--amber-hot);
+      margin: 0 0 8px;
+    }
+    .rps small {
+      font-size: 11px;
+      color: var(--ink-dim);
+      margin-left: 6px;
+    }
+
+    canvas#wave {
+      width: 100%;
+      height: 88px;
+      display: block;
+      background: transparent;
+    }
+
+    .billing-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0 32px;
+    }
+
+    .billing-controls {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .billing-bar label {
+      font-size: 13px;
+      color: var(--ink-dim);
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+    .billing-bar label.is-on { color: var(--ink); }
+
+    .switch {
+      --throw: 24px;
+      position: relative;
+      width: 84px;
+      height: 38px;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      background: linear-gradient(180deg, #3a3f48 0%, #23272f 40%, #1a1d23 100%);
+      border-radius: 3px;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.12),
+        0 6px 10px rgba(0, 0, 0, 0.4),
+        inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+    }
+    .switch:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+    .switch .well {
+      position: absolute;
+      inset: 7px 22px 7px 8px;
+      background: #0a0c10;
+      border-radius: 2px;
+      box-shadow:
+        inset 0 3px 6px rgba(0, 0, 0, 0.75),
+        inset 0 0 0 1px rgba(196, 148, 58, 0.18);
+    }
+    .switch .knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 26px;
+      height: 20px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #d8d3c6 0%, #8d8678 48%, #5c574e 100%);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.35),
+        0 3px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+    .switch .knob::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 4px;
+      bottom: 4px;
+      border-left: 1px solid rgba(0, 0, 0, 0.28);
+      border-right: 1px solid rgba(0, 0, 0, 0.28);
+    }
+    .switch[aria-checked="true"] .knob {
+      transform: translateX(var(--throw));
+    }
+    .switch .led {
+      position: absolute;
+      right: 7px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      margin-top: -3.5px;
+      border-radius: 50%;
+      background: #2a1f12;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+    .switch[aria-checked="true"] .led {
+      background: var(--amber-hot);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .save-badge {
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      margin-left: 12px;
+      transform: translateY(-50%);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0d1218;
+      background: var(--teal);
+      padding: 3px 8px;
+      border-radius: 2px;
+      white-space: nowrap;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .save-badge.show {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .tiers {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 56px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid rgba(214, 168, 72, 0.14);
+      border-radius: var(--radius);
+      padding: 22px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+
+    .card.featured {
+      border-color: rgba(196, 148, 58, 0.42);
+      background: #232a38;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
+      transform: translateY(-5px);
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .tier-name {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      margin: 0;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #0d1218;
+      background: var(--amber);
+      padding: 3px 7px;
+      border-radius: 2px;
+    }
+
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-height: 52px;
+    }
+
+    .price {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 500;
+      letter-spacing: -0.04em;
+    }
+
+    .period {
+      color: var(--ink-dim);
+      font-size: 13px;
+    }
+
+    .billed {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--teal);
+      min-height: 16px;
+      margin: 0 0 14px;
+    }
+
+    .blurb {
+      color: var(--ink-dim);
+      font-size: 14px;
+      margin: 0 0 16px;
+    }
+
+    .features {
+      list-style: none;
+      margin: 0 0 20px;
+      padding: 0;
+      flex: 1;
+    }
+    .features li {
+      position: relative;
+      padding: 7px 0 7px 18px;
+      font-size: 14px;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+    .features li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 14px;
+      width: 8px;
+      height: 2px;
+      background: var(--teal);
+    }
+
+    .cta {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 14px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      background: transparent;
+      cursor: pointer;
+      width: 100%;
+    }
+    .cta:hover { border-color: var(--amber); color: var(--amber-hot); }
+    .cta:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+    .cta.primary {
+      background: var(--amber);
+      color: #14120c;
+      border-color: var(--amber);
+    }
+    .cta.primary:hover { background: var(--amber-hot); color: #14120c; }
+
+    .compare h2 {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      margin: 0 0 6px;
+    }
+    .compare p {
+      margin: 0 0 16px;
+      color: var(--ink-dim);
+      font-size: 14px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--bg-elev);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 640px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    th {
+      font-family: var(--font-display);
+      font-weight: 600;
+      background: rgba(214, 168, 72, 0.08);
+    }
+    th.col-team { color: var(--amber-hot); }
+    td:first-child {
+      color: var(--ink-dim);
+      font-size: 13px;
+    }
+    td.num {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--teal);
+    }
+    tr:last-child td { border-bottom: 0; }
+
+    .close {
+      margin-top: 48px;
+      text-align: center;
+      padding: 22px 16px;
+      border-top: 1px solid var(--line);
+    }
+    .close p {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .close a {
+      color: var(--amber);
+      text-underline-offset: 3px;
+    }
+    .close a:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 860px) {
+      header.hero { grid-template-columns: 1fr; }
+      .tiers {
+        grid-template-columns: 1fr;
+        max-width: 420px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+      .card.featured {
+        transform: none;
+        order: -1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .switch .knob,
+      .save-badge { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="blueprint" aria-hidden="true"></div>
+  <div class="reg-marks" aria-hidden="true"></div>
+  <div class="station">
+    <span><strong>Signal</strong> · control · api watch</span>
+    <span class="data">probe net · 3 regions live</span>
+  </div>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Signal · endpoint telemetry</p>
+        <h1>Know when the wire goes quiet — before your users do.</h1>
+        <p class="subhead">Synthetic checks from the edge, latency histograms, and alerts that page the right person. Built for APIs that cannot afford a “we’ll look at it in the morning.”</p>
+        <div class="scope">
+          <div>region <span>iad · fra · syd</span></div>
+          <div>protocol <span>HTTPS / TCP / gRPC</span></div>
+          <div>clock <span>NTP-synced</span></div>
+        </div>
+      </div>
+      <aside class="scope-panel" aria-label="Oscilloscope: live requests per second">
+        <header>
+          <span><span class="live-dot"></span>CH-A  edge probe</span>
+          <span>trig · auto</span>
+        </header>
+        <div class="scope-readout">
+          <p class="rps"><span id="rps">1842</span><small>requests / sec</small></p>
+        </div>
+        <div class="scope-screen">
+          <canvas id="wave" width="640" height="176" aria-hidden="true"></canvas>
+          <div class="graticule-label">
+            <span>−30s</span>
+            <span>sweep 1s/div</span>
+            <span>now</span>
+          </div>
+        </div>
+      </aside>
+    </header>
+
+    <div class="billing-bar" aria-label="Billing period">
+      <div class="billing-controls">
+        <label id="lbl-month" class="is-on">Monthly</label>
+        <button class="switch" id="billing" type="button" role="switch" aria-checked="false" aria-labelledby="lbl-month lbl-year">
+          <span class="well">
+            <span class="knob"></span>
+          </span>
+          <span class="led" aria-hidden="true"></span>
+        </button>
+        <label id="lbl-year">Yearly</label>
+        <span class="save-badge" id="save">Save 20%</span>
+      </div>
+    </div>
+
+    <section class="tiers" aria-label="Plans">
+      <article class="card" data-tier="starter">
+        <div class="card-top">
+          <h2 class="tier-name">Starter</h2>
+        </div>
+        <div class="price-row">
+          <span class="price" data-price-month="29" data-price-year="23.20">$29</span>
+          <span class="period">/ mo</span>
+        </div>
+        <p class="billed" data-billed></p>
+        <p class="blurb">One service, honest coverage. Enough to watch the public API without standing up a NOC.</p>
+        <ul class="features">
+          <li>10 endpoints monitored (public HTTPS)</li>
+          <li>60s check interval, 1 region</li>
+          <li>Alert channels: email + webhook</li>
+          <li>14-day data retention</li>
+          <li>1 team seat</li>
+        </ul>
+        <a class="cta" href="#start">Start a probe</a>
+      </article>
+
+      <article class="card featured" data-tier="team">
+        <div class="card-top">
+          <h2 class="tier-name">Team</h2>
+          <span class="tag">Most used</span>
+        </div>
+        <div class="price-row">
+          <span class="price" data-price-month="99" data-price-year="79.20">$99</span>
+          <span class="period">/ mo</span>
+        </div>
+        <p class="billed" data-billed></p>
+        <p class="blurb">The desk most SRE groups actually sit at — faster polls, shared on-call, and traces you can argue about.</p>
+        <ul class="features">
+          <li>100 endpoints monitored (HTTPS / TCP)</li>
+          <li>15s check interval, 3 regions</li>
+          <li>Alert channels: Slack, PagerDuty, email</li>
+          <li>90-day data retention</li>
+          <li>10 team seats</li>
+        </ul>
+        <a class="cta primary" href="#team">Run Team on staging</a>
+      </article>
+
+      <article class="card" data-tier="enterprise">
+        <div class="card-top">
+          <h2 class="tier-name">Enterprise</h2>
+        </div>
+        <div class="price-row">
+          <span class="price" data-custom>Custom</span>
+        </div>
+        <p class="billed">&nbsp;</p>
+        <p class="blurb">Private probes, contract SLA, and a named engineer who has already seen your topology.</p>
+        <ul class="features">
+          <li>Unlimited endpoints, including private probes</li>
+          <li>5s check interval, all probe regions</li>
+          <li>Alert channels: all of the above + SMS / voice</li>
+          <li>13-month data retention</li>
+          <li>Unlimited seats (SSO / SAML)</li>
+        </ul>
+        <a class="cta" href="#sales">Talk to sales</a>
+      </article>
+    </section>
+
+    <section class="compare">
+      <h2>On the board</h2>
+      <p>Same checks, different duty cycle. Scroll sideways on a phone — we will not squash the columns.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>Starter</th>
+              <th class="col-team">Team</th>
+              <th>Enterprise</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Endpoints</td>
+              <td class="num">10</td>
+              <td class="num">100</td>
+              <td class="num">Unlimited</td>
+            </tr>
+            <tr>
+              <td>Check interval</td>
+              <td class="num">60s</td>
+              <td class="num">15s</td>
+              <td class="num">5s</td>
+            </tr>
+            <tr>
+              <td>Data retention</td>
+              <td class="num">14 days</td>
+              <td class="num">90 days</td>
+              <td class="num">13 months</td>
+            </tr>
+            <tr>
+              <td>Seats</td>
+              <td class="num">1</td>
+              <td class="num">10</td>
+              <td class="num">Unlimited</td>
+            </tr>
+            <tr>
+              <td>Alert types</td>
+              <td>Email, webhook</td>
+              <td>Slack, PagerDuty, email</td>
+              <td>All + SMS / voice</td>
+            </tr>
+            <tr>
+              <td>On-call scheduling</td>
+              <td>—</td>
+              <td>✓</td>
+              <td>✓</td>
+            </tr>
+            <tr>
+              <td>Public status page</td>
+              <td>—</td>
+              <td>✓</td>
+              <td>✓</td>
+            </tr>
+            <tr>
+              <td>SSO / SAML</td>
+              <td>—</td>
+              <td>—</td>
+              <td>✓</td>
+            </tr>
+            <tr>
+              <td>Uptime SLA</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="num">99.95%</td>
+            </tr>
+            <tr>
+              <td>Support</td>
+              <td>Community</td>
+              <td>Business-hours chat</td>
+              <td>Named engineer, 24/7</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="close">
+      <p>Ready to watch a route? <a href="#start">Start a probe on Starter</a> — or <a href="#sales">talk to sales</a> if you already know the topology.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const switchEl = document.getElementById("billing");
+      const save = document.getElementById("save");
+      const monthLbl = document.getElementById("lbl-month");
+      const yearLbl = document.getElementById("lbl-year");
+      const prices = document.querySelectorAll(".price[data-price-month]");
+      const billedNotes = document.querySelectorAll("[data-billed]");
+
+      function setYearly(on) {
+        switchEl.setAttribute("aria-checked", on ? "true" : "false");
+        save.classList.toggle("show", on);
+        monthLbl.classList.toggle("is-on", !on);
+        yearLbl.classList.toggle("is-on", on);
+        prices.forEach(function (el) {
+          const n = on ? el.dataset.priceYear : el.dataset.priceMonth;
+          el.textContent = "$" + n;
+        });
+        billedNotes.forEach(function (el) {
+          el.textContent = on ? "billed annually" : "";
+        });
+      }
+
+      switchEl.addEventListener("click", function () {
+        setYearly(switchEl.getAttribute("aria-checked") !== "true");
+      });
+      switchEl.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight") { e.preventDefault(); setYearly(true); }
+        if (e.key === "ArrowLeft") { e.preventDefault(); setYearly(false); }
+      });
+      monthLbl.addEventListener("click", function () { setYearly(false); });
+      yearLbl.addEventListener("click", function () { setYearly(true); });
+
+      const canvas = document.getElementById("wave");
+      const ctx = canvas.getContext("2d");
+      const rpsEl = document.getElementById("rps");
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let t = 0;
+      let rps = 1842;
+
+      function drawFrame() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.fillStyle = "#0b0e12";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = "rgba(61,143,138,0.22)";
+        ctx.lineWidth = 1;
+        const div = 32;
+        for (let x = 0; x <= w; x += div) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let y = 0; y <= h; y += div) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(196,148,58,0.28)";
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.strokeStyle = "#e4b65a";
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "rgba(228,182,90,0.55)";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const n = Math.sin((x + t) * 0.032) * 28 + Math.sin((x + t) * 0.11) * 10;
+          const y = h / 2 - n;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = "rgba(61,143,138,0.7)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const n = Math.sin((x + t) * 0.048 + 1.4) * 12;
+          const y = h / 2 + 18 - n;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      function tick() {
+        t += 48;
+        rps = Math.max(900, Math.min(2400, rps + (Math.random() - 0.48) * 80));
+        rpsEl.textContent = String(Math.round(rps));
+        drawFrame();
+      }
+
+      drawFrame();
+      if (!reduce) setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

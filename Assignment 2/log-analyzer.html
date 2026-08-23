@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log Analyzer — AI Root Cause Triage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0d1117;
+    --panel: #151a21;
+    --panel-raised: #1b2129;
+    --border: #262b33;
+    --text: #e6e8eb;
+    --muted: #7d8590;
+    --accent: #22d3c8;
+    --accent-dim: #164e49;
+    --crit: #f85149;
+    --high: #ff9d3d;
+    --med: #ffd43b;
+    --low: #58c774;
+    --info: #58a6ff;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --sans: 'Inter', -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+  a{color:var(--accent);}
+
+  header{
+    border-bottom:1px solid var(--border);
+    padding:22px 28px 18px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .brand{display:flex;align-items:baseline;gap:12px;}
+  .brand .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 10px var(--accent);
+    display:inline-block;
+    transform:translateY(-1px);
+  }
+  h1{
+    font-family:var(--mono);
+    font-size:18px;
+    font-weight:600;
+    letter-spacing:0.5px;
+    margin:0;
+    text-transform:uppercase;
+  }
+  header .tagline{
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--muted);
+  }
+
+  main{
+    flex:1;
+    display:grid;
+    grid-template-columns:minmax(320px, 420px) 1fr;
+    gap:0;
+  }
+  @media (max-width: 880px){
+    main{grid-template-columns:1fr;}
+  }
+
+  .panel{
+    padding:24px 28px;
+  }
+  .panel.left{
+    border-right:1px solid var(--border);
+  }
+  @media (max-width: 880px){
+    .panel.left{border-right:none;border-bottom:1px solid var(--border);}
+  }
+
+  label{
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.8px;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .field{margin-bottom:18px;}
+  input[type="password"], select, textarea{
+    width:100%;
+    background:var(--panel);
+    border:1px solid var(--border);
+    color:var(--text);
+    border-radius:6px;
+    padding:10px 12px;
+    font-family:var(--mono);
+    font-size:13px;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  input[type="password"]:focus, select:focus, textarea:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-dim);
+  }
+  textarea{
+    min-height:280px;
+    resize:vertical;
+    line-height:1.5;
+    white-space:pre;
+  }
+  select{appearance:none;cursor:pointer;}
+
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .row .field{flex:1;min-width:160px;}
+
+  .btn{
+    font-family:var(--mono);
+    font-size:12.5px;
+    font-weight:600;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    border-radius:6px;
+    padding:11px 18px;
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{
+    background:var(--accent);
+    color:#04201d;
+  }
+  .btn-primary:hover{opacity:0.9;}
+  .btn-primary:disabled{opacity:0.5;cursor:not-allowed;}
+  .btn-ghost{
+    background:transparent;
+    border-color:var(--border);
+    color:var(--muted);
+  }
+  .btn-ghost:hover{color:var(--text);border-color:var(--muted);}
+
+  .actions{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;}
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:8px;
+    line-height:1.5;
+  }
+
+  /* results */
+  .results-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:16px;
+  }
+  .results-header h2{
+    font-family:var(--mono);
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--muted);
+    margin:0;
+    font-weight:600;
+  }
+  .empty-state{
+    border:1px dashed var(--border);
+    border-radius:10px;
+    padding:48px 24px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13.5px;
+  }
+  .empty-state .glyph{
+    font-family:var(--mono);
+    font-size:26px;
+    color:var(--border);
+    margin-bottom:10px;
+  }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-left:3px solid var(--muted);
+    border-radius:8px;
+    padding:18px 20px;
+    margin-bottom:14px;
+  }
+  .card.sev-critical{border-left-color:var(--crit);}
+  .card.sev-high{border-left-color:var(--high);}
+  .card.sev-medium{border-left-color:var(--med);}
+  .card.sev-low{border-left-color:var(--low);}
+  .card.sev-info{border-left-color:var(--info);}
+
+  .card-top{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .badge{
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    padding:3px 9px;
+    border-radius:20px;
+  }
+  .badge.sev-critical{background:rgba(248,81,73,0.15);color:var(--crit);}
+  .badge.sev-high{background:rgba(255,157,61,0.15);color:var(--high);}
+  .badge.sev-medium{background:rgba(255,212,59,0.15);color:var(--med);}
+  .badge.sev-low{background:rgba(88,199,116,0.15);color:var(--low);}
+  .badge.sev-info{background:rgba(88,166,255,0.15);color:var(--info);}
+  .badge.category{
+    background:var(--panel-raised);
+    color:var(--text);
+    border:1px solid var(--border);
+  }
+
+  .snippet{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--muted);
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:8px 10px;
+    margin-bottom:12px;
+    overflow-x:auto;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .section-label{
+    font-family:var(--mono);
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.6px;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .root-cause{
+    font-size:14px;
+    line-height:1.55;
+    margin-bottom:14px;
+  }
+  ul.suggestions{
+    margin:0;
+    padding-left:18px;
+    font-size:13.5px;
+    line-height:1.7;
+  }
+  ul.suggestions li{margin-bottom:2px;}
+
+  .error-box{
+    border:1px solid var(--crit);
+    background:rgba(248,81,73,0.08);
+    border-radius:8px;
+    padding:16px 18px;
+    font-size:13px;
+    line-height:1.6;
+  }
+  .error-box strong{color:var(--crit);}
+
+  /* status bar */
+  .statusbar{
+    border-top:1px solid var(--border);
+    padding:10px 28px;
+    display:flex;
+    align-items:center;
+    gap:22px;
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.5px;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .stage{display:flex;align-items:center;gap:7px;}
+  .stage .led{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--border);
+    transition:background .2s ease, box-shadow .2s ease;
+  }
+  .stage.active .led{background:var(--accent);box-shadow:0 0 8px var(--accent);}
+  .stage.done .led{background:var(--low);box-shadow:0 0 6px var(--low);}
+  .stage.active{color:var(--text);}
+  .stage.done{color:var(--text);}
+  .statusbar .sep{color:var(--border);}
+
+  .spinner{
+    display:inline-block;width:12px;height:12px;
+    border:2px solid rgba(4,32,29,0.3);
+    border-top-color:#04201d;
+    border-radius:50%;
+    animation:spin .6s linear infinite;
+    margin-right:6px;
+    vertical-align:-2px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot" id="brandDot"></span>
+    <h1>Log Analyzer</h1>
+  </div>
+  <div class="tagline">paste raw logs → root cause · severity · category · fix</div>
+</header>
+
+<main>
+  <section class="panel left">
+    <div class="row">
+      <div class="field">
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (quality)</option>
+          <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (fast)</option>
+          <option value="qwen/qwen3.6-27b">qwen/qwen3.6-27b (reasoning)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="logInput">Raw Log Text</label>
+      <textarea id="logInput" placeholder="Paste one or more log entries, stack traces, or error blocks here..."></textarea>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="analyzeBtn">Analyze Logs</button>
+      <button class="btn btn-ghost" id="sampleBtn">Load Sample</button>
+      <button class="btn btn-ghost" id="clearBtn">Clear</button>
+    </div>
+    <div class="hint">
+      This page talks to a small local proxy (server.js) which holds your Groq API key server-side and forwards requests to Groq — the key never lives in the browser. Run <code>node server.js</code> and open <code>http://localhost:3000</code> to use it (see README.md).
+    </div>
+  </section>
+
+  <section class="panel right">
+    <div class="results-header">
+      <h2>Analysis</h2>
+      <button class="btn btn-ghost" id="copyBtn" style="display:none;">Copy JSON</button>
+    </div>
+    <div id="resultsArea">
+      <div class="empty-state" id="emptyState">
+        <div class="glyph">&gt;_</div>
+        Paste a log and click "Analyze Logs" to get root cause, severity,<br>error category, and debugging suggestions for each issue found.
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="statusbar">
+  <div class="stage" id="stage-parse"><span class="led"></span>Parse</div>
+  <span class="sep">/</span>
+  <div class="stage" id="stage-analyze"><span class="led"></span>Analyze</div>
+  <span class="sep">/</span>
+  <div class="stage" id="stage-report"><span class="led"></span>Report</div>
+</div>
+
+<script>
+const SAMPLE_LOG = `2026-08-21T03:14:02.118Z [payments-svc] ERROR OrderProcessor - Failed to charge card for order #88213
+java.lang.NullPointerException: Cannot invoke "CustomerProfile.getBillingAddress()" because "profile" is null
+    at com.acme.payments.OrderProcessor.charge(OrderProcessor.java:142)
+    at com.acme.payments.OrderProcessor.process(OrderProcessor.java:88)
+
+2026-08-21T03:14:07.902Z [inventory-svc] ERROR DbConnectionPool - Connection to postgres://inventory-db:5432 timed out after 5000ms
+    Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+    pool.active=32 pool.max=32 pool.waiting=47
+
+2026-08-21T03:15:44.501Z [auth-svc] WARN TokenValidator - JWT signature verification failed for request from 10.4.2.19
+    token.exp=2026-08-20T22:00:00Z (expired 5h ago)
+
+2026-08-21T03:16:10.775Z [checkout-svc] FATAL MemoryMonitor - OutOfMemoryError: Java heap space
+    heap.used=3980MB heap.max=4000MB gc.count=812 gc.time=41200ms
+`;
+
+const els = {
+  model: document.getElementById('model'),
+  logInput: document.getElementById('logInput'),
+  analyzeBtn: document.getElementById('analyzeBtn'),
+  sampleBtn: document.getElementById('sampleBtn'),
+  clearBtn: document.getElementById('clearBtn'),
+  resultsArea: document.getElementById('resultsArea'),
+  emptyState: document.getElementById('emptyState'),
+  copyBtn: document.getElementById('copyBtn'),
+  stages: {
+    parse: document.getElementById('stage-parse'),
+    analyze: document.getElementById('stage-analyze'),
+    report: document.getElementById('stage-report'),
+  }
+};
+
+let lastResultJson = null;
+
+els.sampleBtn.addEventListener('click', () => {
+  els.logInput.value = SAMPLE_LOG;
+});
+els.clearBtn.addEventListener('click', () => {
+  els.logInput.value = '';
+  renderEmpty();
+});
+els.copyBtn.addEventListener('click', () => {
+  if(!lastResultJson) return;
+  navigator.clipboard.writeText(JSON.stringify(lastResultJson, null, 2));
+  els.copyBtn.textContent = 'Copied!';
+  setTimeout(()=> els.copyBtn.textContent = 'Copy JSON', 1200);
+});
+els.analyzeBtn.addEventListener('click', runAnalysis);
+
+function renderEmpty(){
+  els.resultsArea.innerHTML = '';
+  els.resultsArea.appendChild(els.emptyState);
+  els.copyBtn.style.display = 'none';
+  resetStages();
+}
+
+function resetStages(){
+  Object.values(els.stages).forEach(s => s.classList.remove('active','done'));
+}
+function setStage(name, state){
+  const el = els.stages[name];
+  el.classList.remove('active','done');
+  if(state) el.classList.add(state);
+}
+
+function severityClass(sev){
+  const s = (sev || '').toLowerCase();
+  if(['critical','fatal'].includes(s)) return 'sev-critical';
+  if(s === 'high') return 'sev-high';
+  if(s === 'medium' || s === 'moderate') return 'sev-medium';
+  if(s === 'low') return 'sev-low';
+  return 'sev-info';
+}
+
+function escapeHtml(str){
+  return String(str ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function renderResults(issues){
+  els.resultsArea.innerHTML = '';
+  if(!issues || issues.length === 0){
+    els.resultsArea.innerHTML = '<div class="empty-state">No distinct issues were detected in the provided text.</div>';
+    return;
+  }
+  issues.forEach(issue => {
+    const cls = severityClass(issue.severity);
+    const card = document.createElement('div');
+    card.className = `card ${cls}`;
+    const suggestions = (issue.debugging_suggestions || [])
+      .map(s => `<li>${escapeHtml(s)}</li>`).join('');
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="badge ${cls}">${escapeHtml(issue.severity || 'Unknown')}</span>
+        <span class="badge category">${escapeHtml(issue.error_category || 'Uncategorized')}</span>
+      </div>
+      ${issue.log_snippet ? `<div class="snippet">${escapeHtml(issue.log_snippet)}</div>` : ''}
+      <div class="section-label">Root Cause</div>
+      <div class="root-cause">${escapeHtml(issue.root_cause || 'Not determined.')}</div>
+      <div class="section-label">Debugging Suggestions</div>
+      <ul class="suggestions">${suggestions || '<li>No suggestions returned.</li>'}</ul>
+    `;
+    els.resultsArea.appendChild(card);
+  });
+  els.copyBtn.style.display = 'inline-block';
+}
+
+function renderError(title, detail){
+  els.resultsArea.innerHTML = `
+    <div class="error-box">
+      <strong>${escapeHtml(title)}</strong><br>${escapeHtml(detail)}
+    </div>`;
+  els.copyBtn.style.display = 'none';
+}
+
+async function runAnalysis(){
+  const logText = els.logInput.value.trim();
+  const model = els.model.value;
+
+  if(!logText){
+    renderError('No log text', 'Paste some log content into the text area first.');
+    return;
+  }
+
+  els.analyzeBtn.disabled = true;
+  els.analyzeBtn.innerHTML = '<span class="spinner"></span>Analyzing...';
+  resetStages();
+  setStage('parse', 'active');
+  els.resultsArea.innerHTML = '';
+
+  try {
+    await new Promise(r => setTimeout(r, 250)); // let the parse stage visibly register
+    setStage('parse', 'done');
+    setStage('analyze', 'active');
+
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, logText })
+    });
+
+    if(!response.ok){
+      const errBody = await response.text();
+      let msg = errBody;
+      try { msg = JSON.parse(errBody).error?.message || errBody; } catch(e){}
+      throw new Error(`HTTP ${response.status}: ${msg}`);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    if(!content) throw new Error('No content returned from the model.');
+
+    setStage('analyze', 'done');
+    setStage('report', 'active');
+
+    let parsed;
+    try {
+      parsed = JSON.parse(content);
+    } catch(e){
+      throw new Error('Model did not return valid JSON. Try again or switch models.');
+    }
+
+    lastResultJson = parsed;
+    renderResults(parsed.issues);
+    setStage('report', 'done');
+
+  } catch (err) {
+    setStage('analyze', undefined);
+    let detail = err.message || String(err);
+    let title = 'Analysis failed';
+    if(detail.includes('Failed to fetch')){
+      title = 'Could not reach local server';
+      detail = 'The browser could not reach /api/analyze. Make sure "node server.js" is running and you opened http://localhost:3000 (not the HTML file directly).';
+    } else if(detail.includes('401') || detail.includes('GROQ_API_KEY')){
+      title = 'API key problem';
+      detail = 'Groq rejected the request, or GROQ_API_KEY is not set on the server. Check the terminal running server.js.';
+    } else if(detail.includes('429')){
+      title = 'Rate limited';
+      detail = 'Too many requests to Groq right now. Wait a moment and try again.';
+    }
+    renderError(title, detail);
+  } finally {
+    els.analyzeBtn.disabled = false;
+    els.analyzeBtn.textContent = 'Analyze Logs';
+  }
+}
+</script>
+</body>
+</html>
