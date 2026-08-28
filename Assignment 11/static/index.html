@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Archive — Document Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app">
+
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">§</div>
+        <div>
+          <div class="brand-title">Archive</div>
+          <div class="brand-sub">document chat</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-label">Add sources</div>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" multiple accept=".pdf,.html,.htm,.zip,.csv" hidden>
+          <span class="dz-icon">+</span>
+          <span class="dz-text">Drop files or click to upload</span>
+          <span class="dz-hint">PDF · Confluence export (.html/.zip) · CSV</span>
+        </label>
+        <div id="uploadStatus" class="upload-status"></div>
+      </div>
+
+      <div class="panel panel-grow">
+        <div class="panel-label">Ingested sources</div>
+        <ul id="docList" class="doc-list"><li class="doc-empty">No sources yet</li></ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel-label">Conversations</div>
+        <button id="newConvBtn" class="new-conv-btn">+ New conversation</button>
+        <ul id="convList" class="conv-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="thread" id="thread">
+        <div class="empty-state">
+          <div class="empty-mark">§</div>
+          <p>Upload a PDF, Confluence export, or CSV on the left,<br>then ask a question about it here.</p>
+        </div>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <input id="chatInput" type="text" placeholder="Ask about your documents…" autocomplete="off">
+        <button type="submit" id="sendBtn">Ask</button>
+      </form>
+    </main>
+
+  </div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
