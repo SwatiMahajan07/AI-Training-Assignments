@@ -1,0 +1,61 @@
+email,expected_category
+"Subject: Charged twice this month
+
+Hi, I just noticed two identical charges of $29.99 on my card on the 3rd and 4th of this month. Can you refund the duplicate charge?",billing
+"Subject: Invoice for last quarter
+
+Could you please send me a copy of the invoice for Q2? I need it for our accounting records.",billing
+"Subject: Cancel my subscription
+
+I'd like to cancel my Pro plan effective immediately and get a prorated refund for the unused days.",billing
+"Subject: Payment failed
+
+My card was declined when trying to renew my annual plan, but I have sufficient funds. Can you help me figure out why?",billing
+"Subject: Upgrade pricing question
+
+What's the price difference between the Team plan and the Enterprise plan, and do you offer annual billing discounts?",billing
+"Subject: Wrong amount charged
+
+I was quoted $15/month but got charged $25. Please explain the discrepancy or adjust my next invoice.",billing
+"Subject: App crashes on launch
+
+Every time I open the mobile app it crashes immediately after the splash screen. This started after the latest update.",technical
+"Subject: Cannot log in
+
+I keep getting an 'invalid credentials' error even though I'm sure my password is correct. I've tried resetting it twice.",technical
+"Subject: API returning 500 errors
+
+Our integration has been failing since this morning with intermittent 500 errors from your /v1/orders endpoint. Is there an outage?",technical
+"Subject: Dashboard loading extremely slow
+
+The analytics dashboard takes over a minute to load and often times out entirely. This is affecting our whole team.",technical
+"Subject: Export feature broken
+
+When I try to export my report as CSV, the file downloads but it's completely empty.",technical
+"Subject: Two-factor authentication not sending codes
+
+I'm not receiving the SMS verification code when trying to log in, so I'm locked out of my account.",technical
+"Subject: Feature request: dark mode
+
+It would be great if you could add a dark mode option to the app. Any plans for this?",general
+"Subject: Great support experience
+
+Just wanted to say your support team was incredibly helpful yesterday. Thanks for the quick turnaround!",general
+"Subject: Partnership inquiry
+
+We run a marketing agency and are interested in a potential integration partnership. Who should I speak with?",general
+"Subject: How do I add team members?
+
+I can't figure out where in the settings to invite new team members to my workspace. Can you point me in the right direction?",general
+"Subject: Question about data retention policy
+
+How long do you retain deleted account data before it's permanently erased?",general
+"Subject: Job application follow-up
+
+I applied for the Customer Success role last week and wanted to check on the status of my application.",general
+"Subject: Charged for a feature that's broken
+
+I'm paying for the premium reporting add-on but the reports have been failing to generate for a week. I want either a fix or a refund.",billing
+"Subject: Downgrade caused login issues
+
+After I downgraded my plan yesterday, I can no longer log into my account at all - it just spins forever.",technical

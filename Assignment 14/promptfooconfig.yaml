@@ -1,0 +1,36 @@
+description: "Support email classifier: billing / technical / general"
+
+prompts:
+  - file://prompt.txt
+
+providers:
+  # --- Option A: Groq (fast, free tier, needs GROQ_API_KEY) ---
+  - id: groq:openai/gpt-oss-120b
+    label: groq-gpt-oss-120b
+    # Note: llama-3.1-8b-instant is deprecated/unavailable on many Groq
+    # accounts now. If you want a smaller/faster Groq model instead, try:
+    #   groq:llama-3.3-70b-versatile
+    #   groq:llama-3.1-8b-instant   (only if still enabled on your account)
+
+  # --- Option B: Local Ollama (no API key, needs `ollama pull llama3.1` first) ---
+  - id: ollama:chat:llama3.1
+    label: ollama-llama3.1
+
+  # --- Alternative: Gemini (needs GOOGLE_API_KEY) ---
+  # - id: google:gemini-1.5-flash
+  #   label: gemini-1.5-flash
+
+tests: file://tests.csv
+
+defaultTest:
+  assert:
+    # Substring match — tolerant of reasoning-model preambles (e.g. gpt-oss "Thinking: ...")
+    - type: icontains
+      value: "{{expected_category}}"
+    # Correctly reference the test var via context.vars (NOT a bare identifier —
+    # that was the bug that caused 0/40 in the first run: it threw a
+    # ReferenceError on every row and silently failed the whole test).
+    - type: javascript
+      value: "output.toLowerCase().includes(context.vars.expected_category.trim().toLowerCase())"
+
+outputPath: results.json
