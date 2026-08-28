@@ -1,0 +1,12 @@
+README.md
+setup.py
+codepilot.egg-info/PKG-INFO
+codepilot.egg-info/SOURCES.txt
+codepilot.egg-info/dependency_links.txt
+codepilot.egg-info/entry_points.txt
+codepilot.egg-info/requires.txt
+codepilot.egg-info/top_level.txt
+ollama_cli/__init__.py
+ollama_cli/cli.py
+ollama_cli/client.py
+ollama_cli/prompts.py

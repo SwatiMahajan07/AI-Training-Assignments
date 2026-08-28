@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: codepilot
+Version: 0.1.0
+Summary: CLI tool that uses a local Ollama model to explain code, generate tests, and find bugs.
+Requires-Python: >=3.9
+Requires-Dist: requests>=2.31.0
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
